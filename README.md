@@ -6,9 +6,19 @@ Build and run:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 
-# RUn:
-./build/src/nvme_driver
+ctest --test-dir build --output-on-failure
 ```
+
+The tests use a simulated VFIO container and require no NVMe hardware.
+
+**Warning** — Running `./build/src/nvme_driver` writes four blocks at LBA 0 of namespace 1. Use a disposable device.
+
+Single-page DMA allocations reuse a lazily mapped pool of 32 pages by default. Pass zero as the second
+`DmaHeap` constructor argument to disable pooling. Larger or over-aligned buffers and requests made
+while the pool is full use dedicated mappings. The VFIO container must outlive all buffers.
+
+Read and Write require identified namespace geometry in the controller state. Transfers can span two
+NVMe pages using PRP1 and PRP2. Larger transfers need a PRP list and are rejected before submission.
 
 This is a user space NVMe driver that supports NVMe base specification revision 2.3. The implemented driver is for memory-based NVMe devices. Message based NVMe controller is not implemented yet, though I'm not sure whether I will even add support for it :)
 
@@ -22,7 +32,8 @@ TODO:
 - ~Create I/O CQ/SQ~
 - ~Basic read/write operations~
     - ~write + read "Hello world" at a LBA~
-- PRP construction (use PRP lists for data more than a memory page)
+- ~Direct PRP1 and PRP2 transfers~
+- PRP lists for transfers spanning more than two pages
 - ~Polling completions~
 - Implementing MSI-X Interrupts and benchmarking polling vs interrupts
 - Asynchronous event notifications (AEN) implementation

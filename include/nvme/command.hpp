@@ -60,9 +60,15 @@ concept CommandDescriptor = requires(const C c, std::uint16_t cid, const wire::C
 };
 
 template<typename C>
-concept TransferCommand = requires(const C c, std::uint16_t cid, dma::DmaView data) {
+concept TransferCommand = requires(const C c, std::uint16_t cid, wire::DataPointer data) {
     { C::name } -> std::convertible_to<std::string_view>;
     { c.build(cid, data) } noexcept -> std::same_as<wire::SubmissionEntry>;
+};
+
+template<typename C>
+concept BlockCommand = TransferCommand<C> && requires(const C c) {
+    { c.nsid() } -> std::same_as<std::uint32_t>;
+    { c.block_count() } -> std::same_as<std::uint32_t>;
 };
 
 template<typename C>

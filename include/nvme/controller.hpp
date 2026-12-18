@@ -5,6 +5,7 @@
 #include "nvme/command.hpp"
 #include "nvme/controller_configuration.hpp"
 #include "nvme/controller_state.hpp"
+#include "nvme/prp.hpp"
 #include "nvme/queue.hpp"
 #include "nvme/queue_entry.hpp"
 #include "registers.hpp"
@@ -82,13 +83,20 @@ public:
     template<DataCommand Command>
     Result<typename Command::Data> execute(const Command& command) {
         const std::size_t size = command.data_size();
+        if (size == 0 || size > 2 * configuration_.nvme_page_size) {
+            return std::unexpected{Error{"Invalid size for direct PRP transfer", Error::Severity::ERROR}};
+        }
         dma::DmaBuffer buffer = heap_->alloc(size, configuration_.nvme_page_size);
         const dma::DmaView data{buffer};
+        const auto prps = make_prps(data, size, configuration_.nvme_page_size);
+        if (!prps) {
+            return std::unexpected{prps.error()};
+        }
 
         auto pending = submit_to<Command>(
             constants::ADMIN_QID,
             [&](std::uint16_t cid) noexcept {
-                return command.build(cid, data);
+                return command.build(cid, *prps);
             },
             std::move(buffer)
         );
@@ -106,7 +114,7 @@ public:
     }
 
     // submits an io command to the queue pair qid and blocks until its own completion arrives
-    template<TransferCommand Command>
+    template<BlockCommand Command>
     Result<dma::DmaBuffer> execute(QueueId qid, const Command& command, dma::DmaBuffer buffer) {
         auto pending = submit_io_command(qid, command, std::move(buffer));
         if (!pending) {
@@ -134,7 +142,7 @@ public:
         );
     }
 
-    template<TransferCommand Command>
+    template<BlockCommand Command>
     Result<CommandPending<Command>> submit_io_command(QueueId qid, const Command& command, dma::DmaBuffer buffer) {
         if (io_queue(qid) == nullptr) {
             return std::unexpected{Error{
@@ -143,11 +151,21 @@ public:
             }};
         }
 
-        const dma::DmaView data{buffer};
+        if (!state_) {
+            return std::unexpected{Error{"Identify the namespace before submitting I/O", Error::Severity::ERROR}};
+        }
+        const auto bytes = transfer_bytes(*state_, command.nsid(), command.block_count(), configuration_.nvme_page_size);
+        if (!bytes) {
+            return std::unexpected{bytes.error()};
+        }
+        const auto prps = make_prps(dma::DmaView{buffer}, *bytes, configuration_.nvme_page_size);
+        if (!prps) {
+            return std::unexpected{prps.error()};
+        }
         return submit_to<Command>(
             qid,
             [&](std::uint16_t cid) noexcept {
-                return command.build(cid, data);
+                return command.build(cid, *prps);
             },
             std::move(buffer)
         );

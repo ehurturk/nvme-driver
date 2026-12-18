@@ -5,6 +5,7 @@
 #include "nvme/controller_state.hpp"
 #include "nvme/io/read.hpp"
 #include "nvme/io/write.hpp"
+#include "nvme/prp.hpp"
 #include "nvme/spec.hpp"
 #include "os/mmio.hpp"
 #include "vfio/container.hpp"
@@ -15,17 +16,23 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <format>
 #include <optional>
 #include <print>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
 
 const std::string NVME_PCI_ADDR{"0000:01:00.0"};
 constexpr int NVME_GROUP_ID = 6;
+constexpr std::uint32_t demo_nsid = 1;
+constexpr std::uint16_t demo_blocks = 4;
+constexpr std::string_view message = "hello nvme";
 
 std::optional<nvme::ControllerState> execute_identify_controller_command(nvme::Controller& controller) {
     auto identify_result = nvme::admin::identify_controller(controller);
@@ -147,6 +154,12 @@ int main() {
         }
 
         execute_identify_namespace_commands(controller, *state);
+        const auto page_size = controller.configuration().nvme_page_size;
+        const auto bytes = nvme::transfer_bytes(*state, demo_nsid, demo_blocks, page_size);
+        if (!bytes) {
+            std::println("[ERROR]: {}", bytes.error().reason);
+            return EXIT_FAILURE;
+        }
         controller.set_state(std::move(*state));
 
         execute_read_logs_command(controller);
@@ -172,48 +185,33 @@ int main() {
 
         std::println("Created IO queue pair (qid {}, cqid {})", io_qid->value, io_qid->value);
 
-        // write to namespace id 1 from starting LBA 0 of 4 LBAS
+        // NVMe encodes the number of logical blocks as a zero-based value.
+        constexpr std::uint16_t nlb = demo_blocks - 1;
         {
-            dma::DmaBuffer write_buf = dma_heap.alloc(512ull * 4, controller.configuration().nvme_page_size);
+            auto write_buf = dma_heap.alloc(*bytes, page_size);
+            std::memset(write_buf.uva(), 0, *bytes);
+            std::memcpy(write_buf.uva(), message.data(), message.size());
 
-            // populate the write buffer
-            std::array<std::byte, 2048> buf{};
-            constexpr std::string_view msg = "hello nvme";
-
-            std::ranges::transform(msg, buf.begin(), [](char c) {
-                return static_cast<std::byte>(c);
-            });
-
-            std::memcpy(write_buf.uva(), buf.data(), buf.size());
-
-            auto written = controller.execute(*io_qid, nvme::io::commands::Write{1, 0x0, 3}, std::move(write_buf));
+            auto written = controller.execute(
+                *io_qid, nvme::io::commands::Write{demo_nsid, 0, nlb}, std::move(write_buf)
+            );
             if (!written) {
                 std::println("[ERROR]: {}", written.error().reason);
                 return EXIT_FAILURE;
             }
-
-            std::println("[INFO]: Wrote to the NVMe Namespace 1, 4 LBAs wide");
+            std::println("[INFO]: Wrote {} LBAs to namespace {}", demo_blocks, demo_nsid);
         }
 
-        // read from namespace id 1 from starting LBA 0 and read 4 LBAs
         {
             auto read = controller.execute(
-                *io_qid,
-                nvme::io::commands::Read{1, 0x0, 3},
-                dma_heap.alloc(512ull * 4, controller.configuration().nvme_page_size)
+                *io_qid, nvme::io::commands::Read{demo_nsid, 0, nlb}, dma_heap.alloc(*bytes, page_size)
             );
             if (!read) {
                 std::println("[ERROR]: {}", read.error().reason);
                 return EXIT_FAILURE;
             }
-
-            std::array<std::byte, 2048ull> res{};
-            std::memcpy(res.data(), read->uva(), res.size());
-
-            // hexdump the result
-            utils::hexdump(res);
+            utils::hexdump(std::span<const std::byte>{read->uva(), *bytes});
         }
-
     } catch (const std::exception& e) {
         std::println("[FATAL]: {}", e.what());
         return EXIT_FAILURE;

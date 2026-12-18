@@ -54,12 +54,12 @@ Result<SmartLogData> read_smart_log(Controller& controller) {
 
 Result<std::vector<ErrorLogEntry>> read_error_log(Controller& controller, std::uint32_t max_entries) {
     const auto page_size = controller.configuration().nvme_page_size;
-    if (max_entries == 0 || max_entries > page_size / ErrorLogEntry::SIZE) {
+    if (max_entries == 0 || max_entries > 2 * page_size / ErrorLogEntry::SIZE) {
         return std::unexpected{Error{
             .reason = std::format(
-                "Error log request of {} entries exceeds the single-page (PRP1-only) limit of {}",
+                "Invalid error log entry count {} (expected 1 to {})",
                 max_entries,
-                page_size / ErrorLogEntry::SIZE
+                2 * page_size / ErrorLogEntry::SIZE
             ),
             .severity = Error::Severity::ERROR
         }};

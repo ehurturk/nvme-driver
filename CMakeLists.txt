@@ -34,3 +34,10 @@ add_custom_target(
     COMMAND clang-format -i ${ALL_CXX_SOURCE_FILES}
     COMMENT "Formatting all C++ files..."
 )
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(nvme_tests tests/nvme_tests.cpp)
+    target_link_libraries(nvme_tests PRIVATE nvme_core)
+    add_test(NAME nvme_tests COMMAND nvme_tests)
+endif()

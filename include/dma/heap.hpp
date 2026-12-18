@@ -3,12 +3,15 @@
 #include "dma/buffer.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 
 namespace dma {
 
 class DmaHeap {
 public:
-    explicit DmaHeap(vfio::VfioContainer& container);
+    // The pool is mapped on first use. Set pooled_pages to zero to disable it.
+    explicit DmaHeap(vfio::VfioContainer& container, std::uint32_t pooled_pages = 32);
 
     // return a dma buffer with page-rounded size
     DmaBuffer alloc(std::size_t bytes, std::size_t alignment = 1);
@@ -17,6 +20,8 @@ public:
 
 private:
     vfio::VfioContainer* container_;
+    std::uint32_t pooled_pages_;
+    std::optional<PagePool> pool_;
 };
 
 }  // namespace dma

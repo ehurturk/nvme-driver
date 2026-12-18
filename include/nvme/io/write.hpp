@@ -32,7 +32,15 @@ public:
         bool force_unit_access = false
     );
 
-    wire::SubmissionEntry build(std::uint16_t this_cid, dma::DmaView data) const noexcept;
+    std::uint32_t nsid() const {
+        return _nsid;
+    }
+
+    std::uint32_t block_count() const {
+        return std::uint32_t{_nr_blocks_to_write} + 1;
+    }
+
+    wire::SubmissionEntry build(std::uint16_t this_cid, wire::DataPointer data) const noexcept;
 
     struct Completion {
         static constexpr std::uint8_t CONFLICTING_ATTRIBUTES_STATUS_VAL = 0x80;
@@ -83,6 +91,6 @@ private:
     bool _force_unit_access;            // CDW12 bit 30
 };
 
-static_assert(TransferCommand<Write>);
+static_assert(BlockCommand<Write>);
 
 }  // namespace nvme::io::commands
