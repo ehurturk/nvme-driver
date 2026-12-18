@@ -1,14 +1,20 @@
 #include "dma/buffer.hpp"
 
+#include "dma/page_allocation.hpp"
+#include "dma/view.hpp"
 #include "os/mmap.hpp"
 #include "vfio/container.hpp"
 
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace dma {
+
+DmaBuffer::DmaBuffer(PageAllocation page) : page_{std::move(page)} {
+}
 
 DmaBuffer::DmaBuffer(vfio::VfioContainer& vfio, std::size_t size, std::size_t alignment)
     : vfio_{&vfio},
@@ -26,7 +32,8 @@ DmaBuffer::~DmaBuffer() {
 }
 
 DmaBuffer::DmaBuffer(DmaBuffer&& other) noexcept
-    : vfio_{std::exchange(other.vfio_, nullptr)},
+    : page_{std::exchange(other.page_, std::nullopt)},
+      vfio_{std::exchange(other.vfio_, nullptr)},
       memory_{std::move(other.memory_)},
       iova_{std::exchange(other.iova_, 0)} {
 }
@@ -36,6 +43,7 @@ DmaBuffer& DmaBuffer::operator=(DmaBuffer&& other) noexcept {
         if (vfio_ != nullptr) {
             vfio_->unmap_dma(iova_, memory_.size());
         }
+        page_ = std::exchange(other.page_, std::nullopt);
         vfio_ = std::exchange(other.vfio_, nullptr);
         memory_ = std::move(other.memory_);
         iova_ = std::exchange(other.iova_, 0);
@@ -44,15 +52,15 @@ DmaBuffer& DmaBuffer::operator=(DmaBuffer&& other) noexcept {
 }
 
 IOVA DmaBuffer::iova() const {
-    return iova_;
+    return page_ ? page_->iova() : iova_;
 }
 
 std::byte* DmaBuffer::uva() const {
-    return memory_.data();
+    return page_ ? page_->uva() : memory_.data();
 }
 
 std::size_t DmaBuffer::size() const {
-    return memory_.size();
+    return page_ ? page_->size() : memory_.size();
 }
 
 DmaView DmaBuffer::subview(std::size_t offset, std::size_t len) const {

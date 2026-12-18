@@ -1,23 +1,21 @@
 #pragma once
 
+#include "dma/buffer.hpp"
+#include "dma/page_allocation.hpp"
 #include "vfio/container.hpp"
 
+#include <cstddef>
+#include <cstdint>
 #include <optional>
-#include <memory>
+#include <vector>
 
 namespace dma {
-
-struct PageAllocation;
-struct DmaView;
-
-class PagePoolImpl;
-class PageAllocationImpl;
 
 // a page pool that preallocates a list of pages at construction time
 class PagePool {
 public:
     PagePool(vfio::VfioContainer& container, std::size_t page_size, std::uint32_t page_count);
-    ~PagePool() = default;
+    ~PagePool();
 
     PagePool(const PagePool&) = delete;
     PagePool(PagePool&&) = delete;
@@ -28,30 +26,15 @@ public:
     std::optional<PageAllocation> allocate();
 
 private:
-    void release(const PageAllocation& buffer);
-    
-    std::unique_ptr<PagePoolImpl> pimpl_;
-    friend PageAllocationImpl;
-};
+    friend class PageAllocation;
 
-struct PageAllocation {
-private:
-    using IOVA = std::uint64_t;
-public:
-    PageAllocation(PagePool* pool, DmaView view, std::uint32_t idx);
-    ~PageAllocation() = default;
+    void release(std::uint32_t index) noexcept;
 
-    PageAllocation(PageAllocation&&) noexcept = default;
-    PageAllocation& operator=(PageAllocation&&) noexcept = default;
+    DmaBuffer region_;
+    std::uint32_t page_count_;
+    std::size_t page_size_;
 
-    PageAllocation(const PageAllocation&) = delete;
-    PageAllocation& operator=(const PageAllocation&) = delete;
-
-    std::byte* uva() const;
-    IOVA iova() const;
-private:
-    std::unique_ptr<PageAllocationImpl> pimpl_;
-    friend PagePoolImpl;
+    std::vector<std::uint32_t> free_list_;
 };
 
 }  // namespace dma
