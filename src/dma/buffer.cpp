@@ -56,7 +56,7 @@ std::size_t DmaBuffer::size() const {
 }
 
 DmaView DmaBuffer::subview(std::size_t offset, std::size_t len) const {
-    return DmaView{memory_.data() + offset, iova_ + offset, len};
+    return DmaView{*this}.subview(offset, len);
 }
 
 DmaView::DmaView(const DmaBuffer& buffer)

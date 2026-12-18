@@ -13,12 +13,12 @@
 
 #include <linux/vfio.h>
 
-#include <algorithm>
 #include <cstdlib>
 #include <exception>
 #include <format>
 #include <optional>
 #include <print>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -66,8 +66,7 @@ void execute_identify_namespace_commands(nvme::Controller& controller, nvme::Con
     std::println("Active namespaces: {}", nsids->size());
 
     for (const std::uint32_t nsid : *nsids) {
-        nvme::Result<nvme::admin::IdentifyNamespaceData> ns =
-            nvme::admin::identify_namespace(controller, nsid);
+        nvme::Result<nvme::admin::IdentifyNamespaceData> ns = nvme::admin::identify_namespace(controller, nsid);
 
         if (!ns) {
             std::println("[ERROR]: {}", ns.error().reason);
@@ -118,7 +117,7 @@ void execute_read_logs_command(nvme::Controller& controller) {
 
     std::println("Error log entries: {}", errors->size());
 }
-
+    
 }  // namespace
 
 int main() {
@@ -171,19 +170,16 @@ int main() {
         }
 
         std::println("Created IO queue pair (qid {}, cqid {})", io_qid->value, io_qid->value);
+        using namespace std::string_view_literals;
 
         // write to namespace id 1 from starting LBA 0 of 4 LBAS
         {
             dma::DmaBuffer write_buf = dma_heap.alloc(512ull * 4, controller.configuration().nvme_page_size);
 
             // populate the write buffer
-            std::array<std::byte, 2048> buf{};
-            constexpr std::string_view msg = "hello nvme";
-
-            std::ranges::transform(msg, buf.begin(), [](char c) {
-                return static_cast<std::byte>(c);
-            });
-
+            constexpr std::string_view msg = "hello nvme"sv;
+            std::span<const std::byte> buf = std::as_bytes(std::span{msg});
+            
             std::memcpy(write_buf.uva(), buf.data(), buf.size());
 
             auto written = controller.execute(*io_qid, nvme::io::commands::Write{1, 0x0, 3}, std::move(write_buf));

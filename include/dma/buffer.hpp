@@ -28,7 +28,6 @@ public:
     DmaBuffer& operator=(const DmaBuffer&) = delete;
 
     DmaBuffer(DmaBuffer&& other) noexcept;
-
     DmaBuffer& operator=(DmaBuffer&& other) noexcept;
 
     IOVA iova() const;

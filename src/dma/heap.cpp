@@ -1,5 +1,4 @@
 #include "dma/heap.hpp"
-
 #include "dma/buffer.hpp"
 
 #include <cstddef>
