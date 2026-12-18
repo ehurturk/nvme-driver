@@ -3,6 +3,7 @@
 #include "command.hpp"
 #include "utils.hpp"
 
+#include <bit>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -137,6 +138,12 @@ static constexpr std::chrono::seconds ADMIN_CMD_TIMEOUT{60};
 
 static constexpr std::chrono::seconds IO_CMD_TIMEOUT{30};
 }  // namespace constants
+
+// Ring indices wrap with a mask and the submission queue reserves one slot.
+constexpr bool valid_queue_depth(std::size_t depth) {
+    return depth >= constants::MIN_QUEUE_DEPTH && depth <= constants::MAX_IO_QUEUE_DEPTH &&
+           std::has_single_bit(depth);
+}
 
 // Register offsets in BAR0
 namespace bar0 {

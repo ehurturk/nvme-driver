@@ -5,11 +5,9 @@
 #include "nvme/spec.hpp"
 #include "arch/io.hpp"
 
-#include <atomic>
-#include <bit>
-#include <cassert>
 #include <cstring>
 #include <print>
+#include <stdexcept>
 
 namespace nvme {
 
@@ -24,10 +22,9 @@ public:
 
     SubmissionQueue(dma::DmaView dma_region, volatile std::uint32_t* tail_doorbell, std::size_t depth)
         : dma_region_{dma_region}, doorbell_{tail_doorbell}, depth_{depth} {
-        assert(std::has_single_bit(depth_) && "Queue size must be a power of 2.");
-        assert(depth_ >= constants::MIN_QUEUE_DEPTH);
-        assert(depth_ <= constants::MAX_IO_QUEUE_DEPTH);
-        assert(dma_region_.size >= depth_ * sizeof(Entry));
+        if (!valid_queue_depth(depth_) || dma_region_.size / sizeof(Entry) < depth_) {
+            throw std::invalid_argument("Invalid submission queue depth or backing region size");
+        }
     }
 
     // writes + commits a single entry to the queue

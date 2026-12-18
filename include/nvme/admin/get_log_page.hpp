@@ -117,7 +117,7 @@ public:
 
     std::size_t data_size() const;
 
-    wire::SubmissionEntry build(std::uint16_t this_cid, dma::DmaView data) const noexcept;
+    wire::SubmissionEntry build(std::uint16_t this_cid, wire::DataPointer data) const noexcept;
 
     Data decode(std::span<const std::byte> bytes) const;
 

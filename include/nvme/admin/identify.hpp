@@ -246,15 +246,12 @@ public:
         return Data::SIZE;
     }
 
-    wire::SubmissionEntry build(std::uint16_t this_cid, dma::DmaView data) const noexcept {
-        assert(data.size >= Data::SIZE && "identify result buffer is too small");
-
+    wire::SubmissionEntry build(std::uint16_t this_cid, wire::DataPointer data) const noexcept {
         // set CDW0.PSDT = 0x0 to indicate the use of PRPs for the transfer
         wire::SubmissionEntry c = build_base(Opcode::Identify, this_cid, wire::SubmissionEntry::Psdt::Prp);
 
         c.nsid = nsid_;
-        // use only prp1 as a 4 KB buffer fits exactly into a page, so no need to use prp2
-        c.dptr = wire::DataPointer::prp(data.iova);
+        c.dptr = data;
         c.cdw10 = utils::DwordBuilder<>{}
                       .set<CNS>(utils::to_underlying(cns))
                       .template set<CNTID>(cntid)

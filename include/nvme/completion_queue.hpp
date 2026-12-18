@@ -7,10 +7,9 @@
 #include "nvme/spec.hpp"
 #include "utils.hpp"
 
-#include <atomic>
-#include <bit>
 #include <cassert>
 #include <optional>
+#include <stdexcept>
 
 namespace nvme {
 class CompletionQueue {
@@ -24,12 +23,9 @@ public:
 
     CompletionQueue(dma::DmaView memory, volatile std::uint32_t* head_doorbell, std::size_t depth)
         : memory_{memory}, doorbell_{head_doorbell}, depth_{depth}, expected_bit_{1} {
-        assert(std::has_single_bit(depth_) && "Queue size must be a power of 2.");
-        assert(depth_ > 1);
-        assert(
-            depth_ <= constants::MAX_IO_QUEUE_DEPTH
-        );  // although admin queues are 4096 i think we can default the bound to IO Queue
-        assert(memory_.size >= depth_ * sizeof(Entry));
+        if (!valid_queue_depth(depth_) || memory_.size / sizeof(Entry) < depth_) {
+            throw std::invalid_argument("Invalid completion queue depth or backing region size");
+        }
     }
 
     // non blocking poll

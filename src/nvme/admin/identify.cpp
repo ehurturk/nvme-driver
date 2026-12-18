@@ -28,6 +28,7 @@ constexpr std::size_t LBAF_TABLE = 128;
 constexpr std::size_t LBAF_STRIDE = 4;
 }  // namespace ns_field
 
+using FLBAS_FORMAT_HIGH = utils::BitField<std::uint8_t, 5, 2>;
 using FLBAS_FORMAT_INDEX = utils::BitField<std::uint8_t, 0, 4>;
 using LBAF_MS = utils::BitField<std::uint32_t, 0, 16>;
 using LBAF_LBADS = utils::BitField<std::uint32_t, 16, 8>;
@@ -107,7 +108,8 @@ std::uint8_t IdentifyNamespaceData::flbas() const {
 }
 
 std::uint8_t IdentifyNamespaceData::active_lba_format_index() const {
-    return FLBAS_FORMAT_INDEX::extract(flbas());
+    const auto format = flbas();
+    return static_cast<std::uint8_t>((FLBAS_FORMAT_HIGH::extract(format) << 4) | FLBAS_FORMAT_INDEX::extract(format));
 }
 
 IdentifyNamespaceData::LbaFormat IdentifyNamespaceData::lba_format(std::uint8_t index) const {
@@ -125,7 +127,8 @@ IdentifyNamespaceData::LbaFormat IdentifyNamespaceData::active_lba_format() cons
 }
 
 std::uint32_t IdentifyNamespaceData::lba_size_bytes() const {
-    return std::uint32_t{1} << active_lba_format().lba_data_shift;
+    const auto shift = active_lba_format().lba_data_shift;
+    return shift < 32 ? std::uint32_t{1} << shift : 0;
 }
 
 // IdentifyActiveNamespaceIdList:

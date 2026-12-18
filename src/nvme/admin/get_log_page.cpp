@@ -114,15 +114,13 @@ std::size_t GetLogPage::data_size() const {
     return std::size_t{num_dwords} * 4;
 }
 
-wire::SubmissionEntry GetLogPage::build(std::uint16_t this_cid, dma::DmaView data) const noexcept {
-    assert(data.size >= data_size());
-
+wire::SubmissionEntry GetLogPage::build(std::uint16_t this_cid, wire::DataPointer data) const noexcept {
     auto c = build_base(Opcode::GetLogPage, this_cid);
 
     const std::uint32_t numd = utils::to_zero_based(num_dwords);
 
     c.nsid = nsid;
-    c.dptr = wire::DataPointer::prp(data.iova);
+    c.dptr = data;
     c.cdw10 = utils::DwordBuilder<>{}
                   .set<LID>(utils::to_underlying(lid))
                   .set<RAE>(retain_async_event)

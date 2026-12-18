@@ -198,6 +198,13 @@ Result<QueueId> Controller::allocate_io_qid() {
 }
 
 Result<QueueId> Controller::add_io_queue_pair(std::size_t depth) {
+    const auto limit = max_io_queue_entries();
+    if (!valid_queue_depth(depth) || depth > limit) {
+        return std::unexpected{Error{
+            .reason = std::format("Invalid I/O queue depth {} (expected a power of two from 2 to {})", depth, limit),
+            .severity = Error::Severity::ERROR
+        }};
+    }
     return allocate_io_qid().and_then([&](const QueueId& id) -> Result<QueueId> {
         queues_[id.value] = std::make_unique<Queue>(id, *heap_, regs_, depth, configuration_);
         return id;

@@ -29,7 +29,7 @@ Write::Write(
     _dataset_management = dataset_mgmt.get();
 }
 
-wire::SubmissionEntry Write::build(std::uint16_t this_cid, dma::DmaView data) const noexcept {
+wire::SubmissionEntry Write::build(std::uint16_t this_cid, wire::DataPointer data) const noexcept {
     wire::SubmissionEntry entry = build_base(Opcode::Write, this_cid);
 
     // get low bits of starting lba
@@ -46,7 +46,7 @@ wire::SubmissionEntry Write::build(std::uint16_t this_cid, dma::DmaView data) co
     entry.cdw13 = _dataset_management;
 
     entry.nsid = _nsid;
-    entry.dptr = wire::DataPointer::prp(data.iova); // TODO: once the buffer is more than a page we really shd use prp lists
+    entry.dptr = data;
 
     return entry;
 }

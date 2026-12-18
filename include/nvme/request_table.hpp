@@ -25,7 +25,7 @@ public:
     /// @brief Allocate a new CID and mark the CID as State::InFlight
     std::optional<Cid> acquire();
 
-    /// @brief Free the allocated CID and mark that CID slot as State::Free
+    /// Roll back an acquisition before submission. Ignore invalid, free, completed or abandoned CIDs.
     void cancel(Cid cid) noexcept;
 
     /// @brief Returns if the CID exists in the table

@@ -32,7 +32,10 @@ std::optional<Cid> RequestTable::acquire() {
 }
 
 void RequestTable::cancel(Cid cid) noexcept {
-    release(cid);
+    const auto* slot = find(cid);
+    if (slot != nullptr && slot->state == State::InFlight) {
+        release(cid);
+    }
 }
 
 bool RequestTable::pending(Cid cid) const {

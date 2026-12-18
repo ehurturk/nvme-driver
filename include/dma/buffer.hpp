@@ -1,11 +1,12 @@
 #pragma once
 
+#include "dma/page_pool.hpp"
 #include "os/mmap.hpp"
 #include "vfio/container.hpp"
 
-#include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace dma {
 
@@ -13,14 +14,14 @@ using IOVA = std::uint64_t;
 
 struct DmaView;
 
-// DmaBuffer: A buffer that is DMA'able across VFIO using IOMMU.
-// Owns a memory buffer that is memory mapped using MAP_SHARED and MAP_ANONYMOUS flags.
-// Owned memory buffer will have a mapping of memory process virtual address to the allocated
-// IO virtual address via the provided VfioContainer
+// Owns a dedicated VFIO mapping or leases a page of a shared mapping.
+// In either case the VFIO container must outlive the buffer.
 class DmaBuffer {
 public:
     // create and map a anon+shared host memory, and then map the UVA to an IOVA via VfioContainer
     DmaBuffer(vfio::VfioContainer& vfio, std::size_t size, std::size_t alignment = 1);
+
+    explicit DmaBuffer(PageAllocation page);
 
     ~DmaBuffer();
 
@@ -40,7 +41,8 @@ public:
     DmaView subview(std::size_t offset, std::size_t len) const;
 
 private:
-    vfio::VfioContainer* vfio_;
+    std::optional<PageAllocation> page_;
+    vfio::VfioContainer* vfio_ = nullptr;
     os::MappedMemory memory_;
     IOVA iova_ = 0;
 };
