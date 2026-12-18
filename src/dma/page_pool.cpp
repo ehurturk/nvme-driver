@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace dma {
@@ -17,11 +18,12 @@ namespace dma {
 namespace {
 
 std::size_t region_bytes(std::size_t page_size, std::uint32_t page_count) {
-    assert(page_count == 0 && "PagePool page_count must be nonzero");
-    assert(!std::has_single_bit(page_size) && "PagePool page_size must be a nonzero power of two");
-    assert(
-        page_count > std::numeric_limits<std::size_t>::max() / page_size && "PagePool region size overflows std::size_t"
-    );
+    if (page_count == 0 || !std::has_single_bit(page_size)) {
+        throw std::invalid_argument("PagePool requires a nonzero page count and a power-of-two page size");
+    }
+    if (page_count > std::numeric_limits<std::size_t>::max() / page_size) {
+        throw std::overflow_error("PagePool region size overflows std::size_t");
+    }
 
     return static_cast<std::size_t>(page_count) * page_size;
 }
